@@ -1,0 +1,1577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>CashHunt - Telegram MiniApp</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+    <style>
+        /*
+        * ⚡ Global CSS for Telegram Mini App & Dark Theme
+        */
+        :root {
+            /* Fallback Telegram CSS Variables for Browser testing */
+            --tg-theme-bg-color: #18222d;
+            --tg-theme-text-color: #ffffff;
+            --tg-theme-link-color: #65b8ff;
+            --tg-theme-button-color: #5288c5;
+            --tg-theme-button-text-color: #ffffff;
+            --tg-theme-secondary-bg-color: #212c37;
+            --tg-theme-hint-color: #708499;
+
+            /* Override with actual Telegram variables if available */
+            --tg-theme-bg-color: var(--tg-color-scheme-dark, var(--tg-theme-bg-color));
+            --tg-theme-text-color: var(--tg-color-scheme-dark, var(--tg-theme-text-color));
+            --tg-theme-link-color: var(--tg-color-scheme-dark, var(--tg-theme-link-color));
+            --tg-theme-button-color: var(--tg-color-scheme-dark, var(--tg-theme-button-color));
+            --tg-theme-button-text-color: var(--tg-color-scheme-dark, var(--tg-theme-button-text-color));
+            --tg-theme-secondary-bg-color: var(--tg-color-scheme-dark, var(--tg-theme-secondary-bg-color));
+            --tg-theme-hint-color: var(--tg-color-scheme-dark, var(--tg-theme-hint-color));
+
+            /* Custom Colors */
+            --cashhunt-green: #38c172;
+            --cashhunt-yellow: #f6b93b;
+            --cashhunt-red: #e3342f;
+            --cashhunt-blue: #5288c5;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: var(--tg-theme-bg-color);
+            color: var(--tg-theme-text-color);
+            transition: background-color 0.3s, color 0.3s;
+            overflow-x: hidden;
+            user-select: none;
+            min-height: 100vh;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        /* Utility Classes */
+        .flex-center {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .container {
+            padding: 15px;
+            padding-bottom: 70px; /* Space for the bottom navigation */
+        }
+
+        .card {
+            background-color: var(--tg-theme-secondary-bg-color);
+            padding: 15px;
+            border-radius: 12px;
+            margin-bottom: 15px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        /*
+        * ⚡ Navigation Bar (User Panel)
+        */
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            display: flex;
+            justify-content: space-around;
+            background-color: var(--tg-theme-secondary-bg-color);
+            border-top: 1px solid #3d4a57;
+            padding: 10px 0;
+            z-index: 100;
+        }
+
+        .nav-item {
+            cursor: pointer;
+            text-align: center;
+            font-size: 14px;
+            color: var(--tg-theme-hint-color);
+            transition: color 0.2s;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .nav-item.active {
+            color: var(--tg-theme-link-color);
+        }
+
+        .nav-item i {
+            font-size: 24px;
+            margin-bottom: 3px;
+        }
+
+        /*
+        * ⚡ Dashboard Header
+        */
+        .header-overlay {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px;
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            background-color: var(--tg-theme-bg-color);
+            border-bottom: 1px solid var(--tg-theme-secondary-bg-color);
+        }
+
+        .coin-display {
+            display: flex;
+            align-items: center;
+            font-size: 20px;
+            font-weight: bold;
+            background-color: var(--tg-theme-secondary-bg-color);
+            padding: 5px 10px;
+            border-radius: 20px;
+            min-width: 120px;
+        }
+
+        .profile-info {
+            display: flex;
+            align-items: center;
+            font-size: 16px;
+        }
+
+        .profile-pic {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            margin-left: 10px;
+            object-fit: cover;
+            border: 2px solid var(--tg-theme-link-color);
+        }
+
+        /*
+        * ⚡ Farming Section
+        */
+        .farming-area {
+            position: relative;
+            height: 300px;
+            overflow: hidden;
+            border-radius: 12px;
+            margin: 20px 0;
+            background: var(--tg-theme-secondary-bg-color);
+            box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.2);
+        }
+
+        .logo-center {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background-color: var(--tg-theme-bg-color);
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+            z-index: 5;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .logo-center img {
+            width: 90%;
+            height: 90%;
+            border-radius: 50%;
+            object-fit: cover;
+        }
+
+        .farming-status {
+            position: absolute;
+            width: 90%;
+            bottom: 20px;
+            left: 5%;
+            text-align: center;
+            z-index: 10;
+        }
+
+        .progress-bar-container {
+            height: 15px;
+            background-color: var(--tg-theme-bg-color);
+            border-radius: 8px;
+            margin: 10px 0;
+            overflow: hidden;
+            border: 1px solid var(--tg-theme-hint-color);
+        }
+
+        .progress-bar {
+            height: 100%;
+            background-color: var(--cashhunt-green);
+            width: 0%;
+            transition: width 0.5s linear;
+        }
+
+        .farming-btn {
+            padding: 15px 30px;
+            font-size: 18px;
+            font-weight: bold;
+            border: none;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: background-color 0.2s, opacity 0.2s;
+            width: 100%;
+            background-color: var(--tg-theme-button-color);
+            color: var(--tg-theme-button-text-color);
+        }
+
+        .farming-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        /* Coin/Leaf Animation */
+        .coin-falling-animation {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            overflow: hidden;
+            z-index: 1;
+        }
+
+        @keyframes fall {
+            0% {
+                transform: translate(0, -100px) rotate(0deg);
+                opacity: 1;
+            }
+            100% {
+                transform: translate(var(--x), 110%) rotate(720deg);
+                opacity: 0.5;
+            }
+        }
+
+        .coin-leaf {
+            position: absolute;
+            font-size: 20px;
+            animation: fall 5s linear infinite;
+        }
+
+        /*
+        * ⚡ Common UI Elements
+        */
+        input, button, select, textarea {
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid var(--tg-theme-hint-color);
+            background-color: var(--tg-theme-bg-color);
+            color: var(--tg-theme-text-color);
+            width: 100%;
+            margin-bottom: 10px;
+            font-size: 16px;
+        }
+
+        .action-button {
+            background-color: var(--cashhunt-green);
+            color: var(--tg-theme-button-text-color);
+            cursor: pointer;
+            font-weight: bold;
+            border: none;
+        }
+        
+        .action-button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .action-button.secondary {
+            background-color: var(--tg-theme-button-color);
+        }
+
+        /* List Items */
+        .list-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 0;
+            border-bottom: 1px solid var(--tg-theme-hint-color);
+        }
+
+        .list-item:last-child {
+            border-bottom: none;
+        }
+
+        .status-pending { color: var(--cashhunt-yellow); }
+        .status-approved { color: var(--cashhunt-green); }
+        .status-rejected { color: var(--cashhunt-red); }
+
+        /*
+        * ⚡ Admin Panel Styles
+        */
+        #admin-panel {
+            padding: 15px;
+            padding-bottom: 70px;
+        }
+        
+        #admin-login-form {
+            max-width: 400px;
+            margin: 100px auto;
+            text-align: center;
+        }
+
+        .admin-section {
+            padding: 15px;
+            border-radius: 12px;
+            background-color: var(--tg-theme-secondary-bg-color);
+            margin-bottom: 20px;
+        }
+
+        .admin-section h3 {
+            border-bottom: 1px solid var(--tg-theme-hint-color);
+            padding-bottom: 10px;
+            margin-top: 0;
+            font-size: 18px;
+        }
+        
+        .admin-section label {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 14px;
+            color: var(--tg-theme-hint-color);
+        }
+
+        .withdrawal-item {
+            margin-bottom: 15px;
+            border: 1px solid var(--tg-theme-hint-color);
+            padding: 10px;
+            border-radius: 8px;
+        }
+        
+        .withdrawal-item button {
+            width: 48%;
+            margin-right: 4%;
+            padding: 8px;
+            font-size: 14px;
+        }
+        
+        .withdrawal-item button:last-child {
+            margin-right: 0;
+        }
+
+
+        /*
+        * ⚡ Level Up Popup
+        */
+        .level-up-popup {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.8);
+            z-index: 200;
+            backdrop-filter: blur(5px);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.5s;
+        }
+
+        .level-up-popup.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .popup-content {
+            background-color: var(--tg-theme-secondary-bg-color);
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+            transform: scale(0.8);
+            transition: transform 0.5s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+            box-shadow: 0 0 50px var(--cashhunt-yellow);
+            max-width: 90%;
+        }
+
+        .level-up-popup.active .popup-content {
+            transform: scale(1);
+        }
+
+        .confetti {
+            color: var(--cashhunt-yellow);
+            font-size: 50px;
+            display: block;
+            margin-bottom: 10px;
+            animation: pulse 1s infinite alternate;
+        }
+
+        @keyframes pulse {
+            from { transform: scale(1); }
+            to { transform: scale(1.1); }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="app-root"></div>
+
+    <script>
+        // ⚠️ REPLACE WITH YOUR ACTUAL FIREBASE CONFIG ⚠️
+        const firebaseConfig = {
+  apiKey: "AIzaSyClqjYnnelL3yYT-nnHUCMIg2wOc9D_6zE",
+  authDomain: "cashhunt-3b0d8.firebaseapp.com",
+  projectId: "cashhunt-3b0d8",
+  storageBucket: "cashhunt-3b0d8.firebasestorage.app",
+  messagingSenderId: "363191904633",
+  appId: "1:363191904633:web:2fe69057c755d32b2327a8"
+};
+
+        // Initialize Firebase
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+        const auth = firebase.auth();
+        
+        // --- CONSTANTS ---
+        const BOT_USERNAME = "CoinRushX_bot"; // ⚠️ REPLACE WITH YOUR BOT'S USERNAME ⚠️
+        const FARMING_DURATION_MS = 24 * 60 * 60 * 1000; // 24 hours
+        const FARMING_RATE_PER_MIN = 100; // 100 coins per minute
+        const XP_PER_LEVEL = 10000;
+        
+        // Admin Credentials for Client-Side Mock (INSECURE)
+        const ADMIN_EMAIL = "alexzender2060@gmail.com";
+        const ADMIN_PASSWORD = "alex@2060";
+        
+        // Define Firestore Collections
+        const COLLECTIONS = {
+            USERS: 'users',
+            SETTINGS: 'settings',
+            WITHDRAWALS: 'withdrawals',
+        };
+        
+        // Firebase Security Rules Context (Example for Documentation)
+        /*
+        * ⚡ FIREBASE SECURITY RULES (MUST BE CONFIGURED IN FIREBASE CONSOLE)
+        *
+        * service cloud.firestore {
+        * match /databases/{database}/documents {
+        *
+        * // General Settings: Read only for everyone
+        * match /settings/{docId} {
+        * allow read;
+        * // Admin-only write access (requires server-side authentication or custom claim)
+        * allow write: if request.auth.token.role == 'admin'; 
+        * }
+        *
+        * // Users Collection: Users can only read/write their own document
+        * match /users/{userId} {
+        * allow read, create: if request.auth != null;
+        * // Allow update only if the document ID matches the authenticated user UID
+        * allow update: if request.auth.uid == userId;
+        * }
+        *
+        * // Withdrawals: Users can create, Admin can read/update
+        * match /withdrawals/{withdrawalId} {
+        * // User can create their own withdrawal request
+        * allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+        * // Admin can read all, User can only read their own
+        * allow read: if request.auth.token.role == 'admin' || resource.data.userId == request.auth.uid;
+        * // Admin can update status
+        * allow update: if request.auth.token.role == 'admin';
+        * }
+        * }
+        * }
+        */
+
+        // --- GLOBAL STATE ---
+        let userData = {};
+        let settings = {};
+        let isTelegramWebApp = false;
+        let isAdminLoggedIn = false;
+        let currentTab = 'dashboard';
+        let farmingInterval = null;
+
+        // --- TELEGRAM WEBAPP INITIALIZATION ---
+        const tg = window.Telegram.WebApp;
+        
+        function initWebApp() {
+            // Check if running inside Telegram WebApp
+            if (tg.initData) {
+                isTelegramWebApp = true;
+                tg.ready();
+                tg.expand();
+                tg.onEvent('themeChanged', updateTheme);
+                updateTheme();
+                
+                // Get User Data from initData
+                const initDataParams = new URLSearchParams(tg.initData);
+                const userString = initDataParams.get('user');
+                const user = userString ? JSON.parse(decodeURIComponent(userString)) : { id: 'mock-user-12345', first_name: 'Test', username: 'TestUser' };
+                
+                // Use Telegram User ID as the unique ID
+                userData.id = user.id.toString();
+                userData.username = user.username || user.first_name;
+                userData.name = user.first_name + (user.last_name ? ` ${user.last_name}` : '');
+                userData.profile_pic = tg.initDataUnsafe.user?.photo_url || 'https://i.imgur.com/uR1GvNf.png'; // Placeholder image
+                
+                console.log("Telegram WebApp Initialized for User ID:", userData.id);
+                // After fetching Telegram data, check for local/Firebase data
+                loadDataAndRender();
+            } else {
+                // Not in Telegram WebApp
+                console.warn("Not running in Telegram WebApp. Defaulting to Admin/Browser View.");
+                isTelegramWebApp = false;
+                renderApp(); // This will trigger the Admin Panel check
+            }
+        }
+
+        // --- DATA MANAGEMENT (Local Storage & Firebase Sync) ---
+        
+        // 1. Load Data from LocalStorage, then Firebase
+        async function loadDataAndRender() {
+            try {
+                // Try LocalStorage first
+                const localData = JSON.parse(localStorage.getItem(`cashhunt_${userData.id}`));
+                if (localData && localData.coins !== undefined) {
+                    userData = { ...userData, ...localData };
+                    console.log("Data loaded from LocalStorage.");
+                } else {
+                    console.log("No LocalStorage data found. Fetching from Firebase...");
+                }
+
+                // Fetch Settings (Admin configurable)
+                const settingsDoc = await db.collection(COLLECTIONS.SETTINGS).doc('global').get();
+                if (settingsDoc.exists) {
+                    settings = settingsDoc.data();
+                } else {
+                    // Default settings if none exist
+                    settings = {
+                        farmRatePerMin: FARMING_RATE_PER_MIN,
+                        farmDurationHrs: 24,
+                        ytTaskKey: 'akrup',
+                        ytTaskReward: 5000,
+                        channelId: '@YourChannel',
+                        groupId: 'YourGroupId',
+                        channelJoinReward: 10000,
+                        referralReward: 20000,
+                        coinsToINRRate: 0.0001, // 10000 coins = 1 INR
+                        coinsToUSDT: 0.000001 // 1M coins = 1 USDT (example rate)
+                    };
+                    await db.collection(COLLECTIONS.SETTINGS).doc('global').set(settings, { merge: true });
+                }
+
+                // Fetch User Data from Firebase
+                const userDoc = await db.collection(COLLECTIONS.USERS).doc(userData.id).get();
+                if (userDoc.exists) {
+                    // Merge Firebase data, preferring Firebase timestamp/coin values
+                    userData = { ...userData, ...userDoc.data() };
+                    console.log("Data merged from Firebase.");
+                } else {
+                    // Initialize New User in Firebase
+                    const initialData = {
+                        coins: 0,
+                        xp: 0,
+                        level: 1,
+                        farmingStartTime: 0,
+                        referredBy: null, // To be set by referrer logic
+                        referredUsers: [],
+                        totalExchangedINR: 0,
+                        totalExchangedUSDT: 0,
+                        tasksCompleted: {}, // { taskId: true }
+                        lastUpdate: Date.now()
+                    };
+                    userData = { ...userData, ...initialData };
+                    
+                    // Check for referral link in initData
+                    const startParam = new URLSearchParams(tg.initData).get('start');
+                    if (startParam && startParam !== 'app') {
+                        await handleReferral(startParam);
+                    }
+
+                    await syncData(); // Save initial data
+                    console.log("New user initialized and saved to Firebase.");
+                }
+                
+                // Start farming check/update
+                updateFarmingStatus();
+                
+            } catch (error) {
+                console.error("Error loading data:", error);
+                // Fallback rendering
+            }
+            renderApp();
+        }
+        
+        // 2. Sync data to Firebase and LocalStorage
+        async function syncData() {
+            if (!userData.id) return;
+
+            // Prepare data for Firebase (remove potentially large/sensitive fields)
+            const dataToSync = {
+                ...userData,
+                lastUpdate: Date.now()
+            };
+            
+            // Remove local-only profile info before Firebase sync
+            delete dataToSync.profile_pic;
+            delete dataToSync.username;
+            delete dataToSync.name;
+
+            try {
+                // Update Firebase
+                await db.collection(COLLECTIONS.USERS).doc(userData.id).set(dataToSync, { merge: true });
+                
+                // Update LocalStorage (include profile info for quick load)
+                localStorage.setItem(`cashhunt_${userData.id}`, JSON.stringify(userData));
+                
+                // Refresh UI after sync
+                updateHeaderUI();
+
+            } catch (error) {
+                console.error("Error syncing data:", error);
+                tg.showAlert(`Data Sync Error: ${error.message}`);
+            }
+        }
+        
+        // 3. Handle Referral Logic (New User Flow)
+        async function handleReferral(referrerId) {
+            if (userData.id === referrerId) return; // Cannot refer self
+
+            try {
+                const referrerDoc = await db.collection(COLLECTIONS.USERS).doc(referrerId).get();
+                if (referrerDoc.exists) {
+                    userData.referredBy = referrerId;
+                    
+                    // Update referrer's list and reward
+                    await db.collection(COLLECTIONS.USERS).doc(referrerId).update({
+                        coins: firebase.firestore.FieldValue.increment(settings.referralReward),
+                        referredUsers: firebase.firestore.FieldValue.arrayUnion({ 
+                            id: userData.id, 
+                            username: userData.username, 
+                            coinsEarned: settings.referralReward,
+                            date: new Date().toISOString()
+                        })
+                    });
+                    tg.showAlert(`You were referred by ${referrerDoc.data().username || referrerId}! Referrer earned ${settings.referralReward} coins.`);
+                }
+            } catch (error) {
+                console.error("Error handling referral:", error);
+            }
+        }
+
+        // --- FARMING LOGIC ---
+
+        function calculateFarmedCoins() {
+            if (userData.farmingStartTime === 0) return 0;
+
+            const now = Date.now();
+            const startTime = userData.farmingStartTime;
+            const endTime = startTime + settings.farmDurationHrs * 60 * 60 * 1000;
+            
+            // Determine the max time we can calculate coins for
+            const calculationEndTime = Math.min(now, endTime);
+            
+            const elapsedMinutes = Math.floor((calculationEndTime - startTime) / (60 * 1000));
+            const totalPossibleMinutes = settings.farmDurationHrs * 60;
+            
+            const farmedCoins = Math.min(elapsedMinutes * settings.farmRatePerMin, totalPossibleMinutes * settings.farmRatePerMin);
+            
+            return farmedCoins;
+        }
+
+        function getFarmingProgress() {
+            if (userData.farmingStartTime === 0) return 0;
+            
+            const startTime = userData.farmingStartTime;
+            const endTime = startTime + settings.farmDurationHrs * 60 * 60 * 1000;
+            const now = Date.now();
+            
+            if (now >= endTime) return 100; // Farming complete
+
+            const totalDuration = endTime - startTime;
+            const elapsed = now - startTime;
+            
+            return (elapsed / totalDuration) * 100;
+        }
+        
+        function updateFarmingStatus() {
+            const farmedCoins = calculateFarmedCoins();
+            const progress = getFarmingProgress();
+            const isFarmingComplete = progress >= 100;
+
+            const farmedCoinsElement = document.getElementById('farmed-coins');
+            const progressBar = document.getElementById('progress-bar');
+            const farmingBtn = document.getElementById('farming-btn');
+            const statusText = document.getElementById('farming-status-text');
+            
+            if (farmedCoinsElement) farmedCoinsElement.textContent = Math.floor(farmedCoins).toLocaleString();
+            if (progressBar) progressBar.style.width = `${Math.min(progress, 100)}%`;
+            
+            if (isFarmingComplete && userData.farmingStartTime !== 0) {
+                // Farming is complete, show Claim button
+                if (statusText) statusText.textContent = `Claim ${Math.floor(farmedCoins).toLocaleString()} COINS 💰`;
+                if (farmingBtn) {
+                    farmingBtn.textContent = 'Claim Reward 🎁';
+                    farmingBtn.onclick = claimFarmingReward;
+                    farmingBtn.disabled = false;
+                }
+                stopFarmingAnimation();
+                clearInterval(farmingInterval);
+                farmingInterval = null;
+            } else if (userData.farmingStartTime !== 0) {
+                // Currently farming
+                const remainingMS = userData.farmingStartTime + FARMING_DURATION_MS - Date.now();
+                const remainingHrs = (remainingMS / (60 * 60 * 1000)).toFixed(1);
+                
+                if (statusText) statusText.textContent = `Farming: ${remainingHrs} hours left`;
+                if (farmingBtn) {
+                    farmingBtn.textContent = 'Farming in Progress...';
+                    farmingBtn.disabled = true;
+                }
+                startFarmingAnimation();
+
+            } else {
+                // Ready to start
+                if (statusText) statusText.textContent = `Start farming for ${settings.farmDurationHrs} hours (${settings.farmRatePerMin} / min)`;
+                if (farmingBtn) {
+                    farmingBtn.textContent = 'Start Farming 🚀';
+                    farmingBtn.onclick = startFarming;
+                    farmingBtn.disabled = false;
+                }
+                stopFarmingAnimation();
+            }
+        }
+        
+        function startFarming() {
+            if (userData.farmingStartTime !== 0 && getFarmingProgress() < 100) return; // Already running
+
+            userData.farmingStartTime = Date.now();
+            
+            syncData();
+            updateFarmingStatus();
+            
+            // Set up interval to update progress bar and coins (every 5 seconds)
+            if (!farmingInterval) {
+                farmingInterval = setInterval(updateFarmingStatus, 5000);
+            }
+            
+            tg.showPopup({ message: "Farming Started! Come back in 24 hours to claim your reward. 🥳" });
+        }
+
+        function claimFarmingReward() {
+            const farmedCoins = calculateFarmedCoins();
+            if (farmedCoins === 0) {
+                tg.showAlert("No coins to claim.");
+                return;
+            }
+
+            userData.coins += Math.floor(farmedCoins);
+            userData.xp += 1000; // Small XP reward for claiming
+            userData.farmingStartTime = 0; // Reset timer
+            
+            checkLevelUp();
+            syncData();
+            updateFarmingStatus();
+            
+            tg.showAlert(`Success! Claimed ${Math.floor(farmedCoins).toLocaleString()} COINS! ✨`);
+        }
+        
+        function checkLevelUp() {
+            const currentLevel = userData.level;
+            const newLevel = Math.floor(userData.xp / XP_PER_LEVEL) + 1;
+            
+            if (newLevel > currentLevel) {
+                userData.level = newLevel;
+                showLevelUpPopup(newLevel);
+            }
+        }
+        
+        function showLevelUpPopup(level) {
+            const popup = document.getElementById('level-up-popup');
+            const levelText = document.getElementById('level-up-text');
+            
+            if (levelText) levelText.textContent = `LEVEL ${level}!`;
+            if (popup) {
+                popup.classList.add('active');
+                setTimeout(() => {
+                    popup.classList.remove('active');
+                }, 3000); // Popup visible for 3 seconds
+            }
+        }
+        
+        // --- ANIMATION LOGIC ---
+        let animationTimers = [];
+
+        function startFarmingAnimation() {
+            const container = document.getElementById('coin-falling-animation');
+            if (!container) return;
+            
+            // Clear previous animations if any
+            stopFarmingAnimation();
+
+            const emojis = ['💰', '🍂', '🍁', '🪙'];
+            
+            for (let i = 0; i < 50; i++) {
+                const coin = document.createElement('div');
+                coin.className = 'coin-leaf';
+                coin.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+                
+                // Randomize starting position and animation delay/duration
+                const startX = Math.random() * 100;
+                const endXOffset = (Math.random() * 50) - 25; // -25% to +25% horizontal movement
+                const delay = Math.random() * 5;
+                const duration = 4 + Math.random() * 4;
+
+                coin.style.left = `${startX}%`;
+                coin.style.animationDuration = `${duration}s`;
+                coin.style.animationDelay = `${delay}s`;
+                coin.style.setProperty('--x', `${endXOffset}vw`);
+                
+                container.appendChild(coin);
+                animationTimers.push(coin);
+            }
+        }
+        
+        function stopFarmingAnimation() {
+            const container = document.getElementById('coin-falling-animation');
+            animationTimers.forEach(coin => {
+                if (container) container.removeChild(coin);
+            });
+            animationTimers = [];
+        }
+
+
+        // --- TASK LOGIC ---
+
+        // Mock Server Function Stubs (MUST BE IMPLEMENTED SECURELY ON A SERVER)
+        async function mockServerVerifyJoin(type, identifier) {
+            // ⚠️ In Production: Call your server function here to use the Telegram Bot API getChatMember
+            // For client-side mock, we simulate a 2-second delay and success
+            return new Promise(resolve => {
+                setTimeout(() => {
+                    console.log(`Mock: Verified user joined ${type}: ${identifier}`);
+                    resolve(true); // Always succeed in the mock
+                }, 2000);
+            });
+        }
+
+        async function completeTask(taskId, reward, details = {}) {
+            if (userData.tasksCompleted[taskId]) {
+                tg.showAlert("Task already completed.");
+                return;
+            }
+            
+            let success = false;
+            
+            try {
+                if (taskId === 'yt_video') {
+                    const key = details.key;
+                    if (key && key.toLowerCase() === settings.ytTaskKey.toLowerCase()) {
+                        success = true;
+                    } else {
+                        tg.showAlert("Invalid YouTube Key. Please check the video description.");
+                    }
+                } else if (taskId === 'channel_join') {
+                    tg.showProgress(true);
+                    const joined = await mockServerVerifyJoin('channel', settings.channelId);
+                    tg.showProgress(false);
+                    if (joined) success = true;
+                    else tg.showAlert(`Verification failed. Please ensure you have joined ${settings.channelId}.`);
+                } else if (taskId === 'group_join') {
+                    tg.showProgress(true);
+                    const joined = await mockServerVerifyJoin('group', settings.groupId);
+                    tg.showProgress(false);
+                    if (joined) success = true;
+                    else tg.showAlert(`Verification failed. Please ensure you have joined the group.`);
+                } else if (taskId === 'watch_ads') {
+                    // Placeholder for Monotag/Ad network integration
+                    tg.showAlert("Ad watched! (Mock success)");
+                    success = true;
+                }
+                
+                if (success) {
+                    userData.coins += reward;
+                    userData.xp += reward / 10; // XP reward based on coin value
+                    userData.tasksCompleted[taskId] = true;
+                    checkLevelUp();
+                    await syncData();
+                    renderTasksTab();
+                    tg.showAlert(`Task Completed! You earned ${reward.toLocaleString()} COINS! 🥳`);
+                }
+            } catch (error) {
+                tg.showProgress(false);
+                tg.showAlert(`An error occurred: ${error.message}`);
+            }
+        }
+        
+        function handleYoutubeTaskClaim() {
+            const keyInput = document.getElementById('yt-key-input');
+            const key = keyInput ? keyInput.value.trim() : '';
+            if (!key) {
+                tg.showAlert("Please enter the key from the video.");
+                return;
+            }
+            completeTask('yt_video', settings.ytTaskReward, { key });
+        }
+        
+        // --- EXCHANGE & WITHDRAWAL LOGIC ---
+        
+        async function requestExchange() {
+            const amountCoins = parseInt(document.getElementById('exchange-coins').value);
+            const currency = document.getElementById('exchange-currency').value;
+            
+            if (isNaN(amountCoins) || amountCoins <= 0 || amountCoins > userData.coins) {
+                tg.showAlert("Invalid amount or insufficient coins.");
+                return;
+            }
+
+            let equivalentAmount;
+            if (currency === 'INR') {
+                equivalentAmount = amountCoins * settings.coinsToINRRate;
+                userData.totalExchangedINR += equivalentAmount;
+            } else { // USDT
+                equivalentAmount = amountCoins * settings.coinsToUSDT;
+                userData.totalExchangedUSDT += equivalentAmount;
+            }
+            
+            userData.coins -= amountCoins;
+
+            await syncData();
+            tg.showAlert(`${amountCoins.toLocaleString()} coins exchanged for ${equivalentAmount.toFixed(4)} ${currency}. Total exchanged updated in Profile.`);
+            renderExchangeTab();
+            renderProfileTab();
+        }
+
+        async function requestWithdrawal() {
+            const amount = parseFloat(document.getElementById('withdrawal-amount').value);
+            const method = document.getElementById('withdrawal-method').value;
+            const address = document.getElementById('withdrawal-address').value.trim();
+            const currency = document.getElementById('withdrawal-currency').value;
+            const coinsEquivalent = currency === 'INR' 
+                                  ? amount / settings.coinsToINRRate 
+                                  : amount / settings.coinsToUSDT;
+
+            if (isNaN(amount) || amount <= 0 || !address || coinsEquivalent > userData.coins) {
+                tg.showAlert("Invalid amount, missing address, or insufficient coins for withdrawal.");
+                return;
+            }
+            
+            if (coinsEquivalent < 100000) { // Example minimum withdrawal
+                tg.showAlert("Minimum withdrawal equivalent is 100,000 coins.");
+                return;
+            }
+
+            // Create Withdrawal Request in Firestore
+            try {
+                tg.showProgress(true);
+                
+                const newWithdrawal = {
+                    userId: userData.id,
+                    username: userData.username,
+                    amount: amount,
+                    currency: currency,
+                    method: method,
+                    address: address,
+                    coinsEquivalent: coinsEquivalent,
+                    status: 'Pending',
+                    requestedAt: Date.now(),
+                    adminNote: ''
+                };
+
+                await db.collection(COLLECTIONS.WITHDRAWALS).add(newWithdrawal);
+
+                // Deduct coins immediately
+                userData.coins -= Math.ceil(coinsEquivalent);
+                await syncData();
+
+                tg.showProgress(false);
+                tg.showAlert(`Withdrawal request for ${amount.toFixed(4)} ${currency} submitted. Status: Pending.`);
+                renderExchangeTab(); // Refresh withdrawal history
+                
+            } catch (error) {
+                tg.showProgress(false);
+                console.error("Error creating withdrawal request:", error);
+                tg.showAlert(`Withdrawal failed: ${error.message}`);
+            }
+        }
+        
+        
+        // --- ADMIN PANEL LOGIC ---
+        
+        async function adminLogin() {
+            const email = document.getElementById('admin-email').value;
+            const password = document.getElementById('admin-password').value;
+
+            if (email === ADMIN_EMAIL && password === ADMIN_PASSWORD) {
+                // ⚠️ INSECURE CLIENT-SIDE MOCK LOGIN ⚠️
+                isAdminLoggedIn = true;
+                await fetchAdminData();
+                renderApp();
+                tg.showAlert("Admin Login Successful (Client-side mock).");
+            } else {
+                // Example Firebase Auth for real production use (requires proper setup)
+                /*
+                try {
+                    await auth.signInWithEmailAndPassword(email, password);
+                    // Check if the user has the 'admin' custom claim (Server-side setting)
+                    const user = auth.currentUser;
+                    const idTokenResult = await user.getIdTokenResult();
+                    if (idTokenResult.claims.role === 'admin') {
+                        isAdminLoggedIn = true;
+                        await fetchAdminData();
+                        renderApp();
+                        tg.showAlert("Admin Login Successful (Firebase Auth).");
+                    } else {
+                        await auth.signOut();
+                        tg.showAlert("Access Denied: Not an Admin.");
+                    }
+                } catch (error) {
+                    tg.showAlert(`Login failed: ${error.message}`);
+                }
+                */
+                tg.showAlert("Login Failed. (Mock credentials: alexzender2060@gmail.com / alex@2060)");
+            }
+        }
+        
+        let adminWithdrawals = [];
+
+        async function fetchAdminData() {
+            try {
+                // Fetch Settings
+                const settingsDoc = await db.collection(COLLECTIONS.SETTINGS).doc('global').get();
+                if (settingsDoc.exists) settings = settingsDoc.data();
+                
+                // Fetch Pending Withdrawals
+                const snapshot = await db.collection(COLLECTIONS.WITHDRAWALS).where('status', '==', 'Pending').get();
+                adminWithdrawals = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                
+            } catch (error) {
+                console.error("Error fetching admin data:", error);
+            }
+        }
+        
+        async function updateSettings() {
+            const newSettings = {
+                farmRatePerMin: parseInt(document.getElementById('admin-farm-rate').value),
+                farmDurationHrs: parseInt(document.getElementById('admin-farm-duration').value),
+                ytTaskKey: document.getElementById('admin-yt-key').value,
+                ytTaskReward: parseInt(document.getElementById('admin-yt-reward').value),
+                channelJoinReward: parseInt(document.getElementById('admin-channel-reward').value),
+                referralReward: parseInt(document.getElementById('admin-referral-reward').value),
+                coinsToINRRate: parseFloat(document.getElementById('admin-inr-rate').value),
+                coinsToUSDT: parseFloat(document.getElementById('admin-usdt-rate').value),
+            };
+            
+            try {
+                await db.collection(COLLECTIONS.SETTINGS).doc('global').set(newSettings);
+                settings = newSettings;
+                tg.showAlert("Settings updated successfully!");
+                renderAdminPanel();
+            } catch (error) {
+                tg.showAlert(`Error updating settings: ${error.message}`);
+            }
+        }
+        
+        async function updateWithdrawalStatus(withdrawalId, status) {
+            const note = prompt(`Enter a note for this withdrawal (${status}):`);
+            if (note === null) return;
+
+            try {
+                tg.showProgress(true);
+                const withdrawalRef = db.collection(COLLECTIONS.WITHDRAWALS).doc(withdrawalId);
+                await withdrawalRef.update({
+                    status: status,
+                    adminNote: note,
+                    processedAt: Date.now()
+                });
+                
+                // ⚠️ Auto notify user (Requires Server-Side Bot API Call - mock here)
+                console.log(`MOCK: Sent notification to user ${withdrawalId} about status change to ${status}.`);
+
+                // Refresh the admin list
+                await fetchAdminData();
+                renderAdminPanel();
+                tg.showProgress(false);
+                tg.showAlert(`Withdrawal ${withdrawalId} marked as ${status}.`);
+                
+            } catch (error) {
+                tg.showProgress(false);
+                tg.showAlert(`Error updating withdrawal: ${error.message}`);
+            }
+        }
+        
+        async function broadcastMessage() {
+            const message = document.getElementById('admin-broadcast-message').value;
+            if (!message) {
+                tg.showAlert("Please enter a message.");
+                return;
+            }
+
+            // ⚠️ Broadcast (Requires Server-Side Bot API)
+            // You would typically call a Firebase Function here to get all user IDs and send messages.
+            
+            tg.showAlert(`MOCK: Broadcast message sent to all users: "${message}"`);
+            document.getElementById('admin-broadcast-message').value = '';
+        }
+
+        
+        // --- UI RENDERING FUNCTIONS ---
+        
+        function updateTheme() {
+            if (isTelegramWebApp) {
+                const style = document.documentElement.style;
+                style.setProperty('--tg-theme-bg-color', tg.backgroundColor);
+                style.setProperty('--tg-theme-text-color', tg.textColor);
+                style.setProperty('--tg-theme-link-color', tg.linkColor);
+                style.setProperty('--tg-theme-button-color', tg.buttonColor);
+                style.setProperty('--tg-theme-button-text-color', tg.buttonTextColor);
+                style.setProperty('--tg-theme-secondary-bg-color', tg.secondaryBackgroundColor);
+                style.setProperty('--tg-theme-hint-color', tg.hintColor);
+            }
+        }
+
+        function updateHeaderUI() {
+            const totalCoinsEl = document.getElementById('total-coins');
+            const profileNameEl = document.getElementById('profile-name');
+            const profilePicEl = document.getElementById('profile-img');
+
+            if (totalCoinsEl) totalCoinsEl.textContent = userData.coins ? Math.floor(userData.coins).toLocaleString() : '0';
+            if (profileNameEl) profileNameEl.textContent = userData.name || 'User';
+            if (profilePicEl) profilePicEl.src = userData.profile_pic || 'https://i.imgur.com/uR1GvNf.png';
+            
+            // Update Telegram Main Button
+            if (tg.MainButton) {
+                if (currentTab === 'dashboard' && userData.farmingStartTime !== 0 && getFarmingProgress() >= 100) {
+                    tg.MainButton.setText(`CLAIM ${Math.floor(calculateFarmedCoins()).toLocaleString()} COINS 🎁`);
+                    tg.MainButton.show();
+                    tg.MainButton.onClick(claimFarmingReward);
+                } else {
+                    tg.MainButton.hide();
+                    tg.MainButton.offClick(claimFarmingReward);
+                }
+            }
+        }
+
+        function renderUserPanel() {
+            const headerHTML = `
+                <div class="header-overlay">
+                    <div class="coin-display">
+                        <span id="total-coins">${Math.floor(userData.coins).toLocaleString()}</span> 💰
+                    </div>
+                    <div class="profile-info">
+                        <span id="profile-name">${userData.name || 'User'}</span>
+                        <img id="profile-img" class="profile-pic" src="${userData.profile_pic || 'https://i.imgur.com/uR1GvNf.png'}" alt="PFP">
+                    </div>
+                </div>
+            `;
+
+            const navHTML = `
+                <div class="bottom-nav">
+                    <div class="nav-item ${currentTab === 'dashboard' ? 'active' : ''}" onclick="switchTab('dashboard')">
+                        <i>🏡</i><span>Dashboard</span>
+                    </div>
+                    <div class="nav-item ${currentTab === 'tasks' ? 'active' : ''}" onclick="switchTab('tasks')">
+                        <i>🎯</i><span>Tasks</span>
+                    </div>
+                    <div class="nav-item ${currentTab === 'referral' ? 'active' : ''}" onclick="switchTab('referral')">
+                        <i>👥</i><span>Referral</span>
+                    </div>
+                    <div class="nav-item ${currentTab === 'exchange' ? 'active' : ''}" onclick="switchTab('exchange')">
+                        <i>💸</i><span>Withdraw</span>
+                    </div>
+                    <div class="nav-item ${currentTab === 'profile' ? 'active' : ''}" onclick="switchTab('profile')">
+                        <i>👤</i><span>Profile</span>
+                    </div>
+                </div>
+            `;
+            
+            const contentHTML = `
+                <div class="container" id="tab-content">
+                    ${renderTabContent()}
+                </div>
+            `;
+            
+            const levelUpPopupHTML = `
+                <div id="level-up-popup" class="level-up-popup flex-center hidden">
+                    <div class="popup-content">
+                        <span class="confetti">🎉</span>
+                        <h2>LEVEL UP!</h2>
+                        <h3 id="level-up-text">LEVEL ${userData.level}!</h3>
+                        <p>Keep up the great work, CashHunter!</p>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('app-root').innerHTML = headerHTML + contentHTML + navHTML + levelUpPopupHTML;
+            updateFarmingStatus();
+            
+            // Show the level up popup if a level up just occurred (handled by checkLevelUp)
+            if(userData.xp >= userData.level * XP_PER_LEVEL) {
+                 document.getElementById('level-up-popup').classList.remove('hidden');
+            }
+        }
+        
+        function switchTab(tabName) {
+            currentTab = tabName;
+            const tabContent = document.getElementById('tab-content');
+            if (tabContent) tabContent.innerHTML = renderTabContent();
+            
+            // Update navigation active state
+            document.querySelectorAll('.nav-item').forEach(item => {
+                item.classList.remove('active');
+                if (item.textContent.toLowerCase().includes(tabName)) {
+                    item.classList.add('active');
+                }
+            });
+            updateHeaderUI();
+        }
+
+        function renderTabContent() {
+            switch (currentTab) {
+                case 'dashboard': return renderDashboardTab();
+                case 'tasks': return renderTasksTab();
+                case 'referral': return renderReferralTab();
+                case 'exchange': return renderExchangeTab();
+                case 'profile': return renderProfileTab();
+                default: return renderDashboardTab();
+            }
+        }
+        
+        function renderDashboardTab() {
+            const farmedCoins = calculateFarmedCoins();
+            
+            return `
+                <h2>💰 Farming Hub</h2>
+                <div class="card">
+                    <p>Earning Rate: ${settings.farmRatePerMin.toLocaleString()} coins/min for ${settings.farmDurationHrs} hours.</p>
+                </div>
+                
+                <div class="farming-area">
+                    <div id="coin-falling-animation" class="coin-falling-animation"></div>
+                    <div class="logo-center">
+                        <img src="https://drive.google.com/uc?id=1_5Rfu1kO7kzc-UG498GInByf6kGY6aYV" alt="CashHunt Logo">
+                    </div>
+                    
+                    <div class="farming-status">
+                        <small style="color: var(--tg-theme-hint-color);">Coins Earned (Unclaimed): <strong id="farmed-coins">${Math.floor(farmedCoins).toLocaleString()}</strong></small>
+                        <div class="progress-bar-container">
+                            <div id="progress-bar" class="progress-bar"></div>
+                        </div>
+                        <p id="farming-status-text" style="font-weight: bold; margin-top: 5px;">Loading...</p>
+                        <button id="farming-btn" class="farming-btn" onclick="startFarming()">Start Farming 🚀</button>
+                    </div>
+                </div>
+                
+                <div class="card">
+                    <h3>Current Stats</h3>
+                    <div class="list-item"><span>Level</span> <span>${userData.level} (XP: ${userData.xp.toLocaleString()})</span></div>
+                    <div class="list-item"><span>Total Coins</span> <span>${Math.floor(userData.coins).toLocaleString()}</span></div>
+                </div>
+            `;
+        }
+        
+        function renderTasksTab() {
+            const ytCompleted = userData.tasksCompleted['yt_video'];
+            const channelCompleted = userData.tasksCompleted['channel_join'];
+            const groupCompleted = userData.tasksCompleted['group_join'];
+            const adsCompleted = userData.tasksCompleted['watch_ads'];
+
+            return `
+                <h2>🎯 Daily Tasks</h2>
+                <div class="card">
+                    <h3>YouTube Key Task</h3>
+                    <p>Enter the secret key from the admin's latest YouTube video to claim a reward.</p>
+                    <p style="color: var(--cashhunt-green);">Reward: ${settings.ytTaskReward.toLocaleString()} 💰</p>
+                    ${ytCompleted ? `<button class="action-button" disabled>✅ Completed</button>` : `
+                        <input type="text" id="yt-key-input" placeholder="Enter Key (e.g., ${settings.ytTaskKey})">
+                        <button class="action-button" onclick="handleYoutubeTaskClaim()">Claim Reward</button>
+                    `}
+                </div>
+                
+                <div class="card">
+                    <h3>Join Telegram Channel</h3>
+                    <p>Join ${settings.channelId} to verify your participation.</p>
+                    <p style="color: var(--cashhunt-green);">Reward: ${settings.channelJoinReward.toLocaleString()} 💰</p>
+                    ${channelCompleted ? `<button class="action-button" disabled>✅ Completed</button>` : `
+                        <a href="https://t.me/${settings.channelId.substring(1)}" target="_blank" style="text-decoration: none;">
+                            <button class="action-button secondary" style="width: 100%; margin-bottom: 10px;">Go to Channel 🔗</button>
+                        </a>
+                        <button class="action-button" onclick="completeTask('channel_join', settings.channelJoinReward)">Verify Join</button>
+                    `}
+                </div>
+                
+                <div class="card">
+                    <h3>Watch Ads (Placeholder)</h3>
+                    <p>Watch a short ad to earn instant coins. (Monotag Integration)</p>
+                    <p style="color: var(--cashhunt-green);">Reward: 500 💰 (Example)</p>
+                    ${adsCompleted ? `<button class="action-button" disabled>✅ Completed</button>` : `
+                        <button class="action-button" onclick="completeTask('watch_ads', 500)">Watch Ad</button>
+                    `}
+                </div>
+            `;
+        }
+        
+        function renderReferralTab() {
+            const referralLink = `http://t.me/${BOT_USERNAME}?start=${userData.id}`;
+            
+            const historyHTML = userData.referredUsers && userData.referredUsers.length > 0 ? 
+                userData.referredUsers.map(ref => `
+                    <div class="list-item">
+                        <span>${ref.username || ref.id}</span>
+                        <span style="color: var(--cashhunt-green);">+${ref.coinsEarned.toLocaleString()} 💰</span>
+                    </div>
+                `).join('') : '<p style="text-align: center;">No referrals yet. Share your link!</p>';
+
+            return `
+                <h2>👥 Referral Program</h2>
+                <div class="card">
+                    <h3>Your Referral Link</h3>
+                    <p style="word-break: break-all; font-size: 14px; color: var(--tg-theme-link-color);">${referralLink}</p>
+                    <button class="action-button secondary" onclick="navigator.clipboard.writeText('${referralLink}'); tg.showAlert('Link Copied!')">
+                        Copy Link 📋
+                    </button>
+                    <p style="margin-top: 15px;">Reward per user: ${settings.referralReward.toLocaleString()} 💰</p>
+                </div>
+                
+                <div class="card">
+                    <h3>Referral History (${userData.referredUsers ? userData.referredUsers.length : 0})</h3>
+                    ${historyHTML}
+                </div>
+            `;
+        }
+
+        async function renderExchangeTab() {
+            // Fetch withdrawal history for the user
+            let historyHTML = '<p style="text-align: center;">Loading history...</p>';
+            try {
+                const snapshot = await db.collection(COLLECTIONS.WITHDRAWALS).where('userId', '==', userData.id).orderBy('requestedAt', 'desc').limit(10).get();
+                const history = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                
+                historyHTML = history.length > 0 ? 
+                    history.map(item => `
+                        <div class="list-item">
+                            <div>
+                                <span>${item.amount.toFixed(4)} ${item.currency} (${Math.ceil(item.coinsEquivalent).toLocaleString()} 💰)</span><br>
+                                <small style="color: var(--tg-theme-hint-color);">Method: ${item.method}</small>
+                            </div>
+                            <span class="status-${item.status.toLowerCase()}">${item.status}</span>
+                        </div>
+                    `).join('') : '<p style="text-align: center;">No withdrawal history found.</p>';
+            } catch (error) {
+                console.error("Error fetching withdrawal history:", error);
+                historyHTML = '<p style="color: var(--cashhunt-red); text-align: center;">Error loading history.</p>';
+            }
+            
+            const exchangeRateINR = (1 / settings.coinsToINRRate).toLocaleString();
+            const exchangeRateUSDT = (1 / settings.coinsToUSDT).toLocaleString();
+
+            return `
+                <h2>💸 Exchange & Withdrawal</h2>
+                
+                <div class="card">
+                    <h3>Convert Coins</h3>
+                    <p style="font-size: 14px; color: var(--tg-theme-hint-color);">
+                        Rates: 1 ${settings.coinsToINRRate > 0 ? 'INR' : 'USDT'} = ~${exchangeRateINR} 💰 | 1 USDT = ~${exchangeRateUSDT} 💰
+                    </p>
+                    <input type="number" id="exchange-coins" placeholder="Amount in Coins (e.g., 100000)">
+                    <select id="exchange-currency">
+                        <option value="INR">INR</option>
+                        <option value="USDT">USDT</option>
+                    </select>
+                    <button class="action-button secondary" onclick="requestExchange()">Exchange Coins</button>
+                </div>
+
+                <div class="card">
+                    <h3>Withdraw Funds</h3>
+                    <input type="number" id="withdrawal-amount" placeholder="Amount to withdraw (e.g., 10 INR/USDT)">
+                    <select id="withdrawal-currency">
+                        <option value="INR">INR</option>
+                        <option value="USDT">USDT</option>
+                    </select>
+                    <select id="withdrawal-method">
+                        <option value="UPI">UPI</option>
+                        <option value="USDT">USDT Wallet (TRC-20)</option>
+                    </select>
+                    <input type="text" id="withdrawal-address" placeholder="UPI ID / USDT Wallet Address">
+                    <button class="action-button" onclick="requestWithdrawal()">Request Withdrawal</button>
+                </div>
+                
+                <div class="card">
+                    <h3>Withdrawal History</h3>
+                    <div id="withdrawal-history-list">
+                        ${historyHTML}
+                    </div>
+                </div>
+            `;
+        }
+
+        async function renderProfileTab() {
+             // Re-fetch withdrawal history for the Profile tab
+            let withdrawalHistoryHTML = '<p style="text-align: center;">Loading history...</p>';
+            try {
+                const snapshot = await db.collection(COLLECTIONS.WITHDRAWALS).where('userId', '==', userData.id).orderBy('requestedAt', 'desc').limit(5).get();
+                const history = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                
+                withdrawalHistoryHTML = history.length > 0 ? 
+                    history.map(item => `
+                        <div class="list-item">
+                            <div>
+                                <span>${item.amount.toFixed(4)} ${item.currency}</span><br>
+                                <small style="color: var(--tg-theme-hint-color);">Status: <span class="status-${item.status.toLowerCase()}">${item.status}</span></small>
+                            </div>
+                            <span>${new Date(item.requestedAt).toLocaleDateString()}</span>
+                        </div>
+                    `).join('') : '<p style="text-align: center;">No recent withdrawals.</p>';
+            } catch (error) {
+                console.error("Error fetching profile history:", error);
+            }
+
+            return `
+                <h2>👤 Profile & Stats</h2>
+                <div class="card" style="text-align: center;">
+                    <img class="profile-pic" src="${userData.profile_pic || 'https://i.imgur.com/uR1GvNf.png'}" alt="PFP" style="width: 80px; height: 80px; margin-bottom: 10px; border: 4px solid var(--tg-theme-link-color);">
+                    <h3>${userData.name || 'N/A'}</h3>
+                    <p style="color: var(--tg-theme-hint-color);">ID: ${userData.id}</p>
+                    <p style="color: var(--tg-theme-hint-color);">@${userData.username || 'N/A'}</p>
+                </div>
+                
+                <div class="card">
+                    <h3>Account Summary</h3>
+                    <div class="list-item"><span>Total Coins</span> <span>${Math.floor(userData.coins).toLocaleString()} 💰</span></div>
+                    <div class="list-item"><span>Level</span> <span>${userData.level}</span></div>
+                    <div class="list-item"><span>Referral Count</span> <span>${userData.referredUsers ? userData.referredUsers.length : 0} 👥</span></div>
+                    <div class="list-item"><span>Total INR Exchanged</span> <span>${userData.totalExchangedINR ? userData.totalExchangedINR.toFixed(2) : '0.00'} ₹</span></div>
+                    <div class="list-item"><span>Total USDT Exchanged</span> <span>${userData.totalExchangedUSDT ? userData.totalExchangedUSDT.toFixed(4) : '0.0000'} USDT</span></div>
+                </div>
+                
+                <div class="card">
+                    <h3>Recent Withdrawals</h3>
+                    ${withdrawalHistoryHTML}
+                </div>
+            `;
+        }
+
+        // --- ADMIN PANEL HTML ---
+
+        function renderAdminLogin() {
+            document.getElementById('app-root').innerHTML = `
+                <div id="admin-panel" class="container">
+                    <form id="admin-login-form" onsubmit="event.preventDefault(); adminLogin()">
+                        <h2>CashHunt Admin Login</h2>
+                        <input type="email" id="admin-email" placeholder="Email (admin@gmail.com)" value="${ADMIN_EMAIL}" required>
+                        <input type="password" id="admin-password" placeholder="Password (admin123)" value="${ADMIN_PASSWORD}" required>
+                        <button class="action-button" type="submit">Login</button>
+                    </form>
+                    <p style="text-align: center; color: var(--tg-theme-hint-color); margin-top: 50px;">
+                        ⚠️ User Panel is inaccessible outside Telegram Mini App.
+                    </p>
+                </div>
+            `;
+        }
+        
+        function renderAdminPanel() {
+            const settingsView = settings ? `
+                <div class="admin-section">
+                    <h3>General Settings</h3>
+                    <label>Farming Rate (Coins/min)</label>
+                    <input type="number" id="admin-farm-rate" value="${settings.farmRatePerMin}" min="1" required>
+                    
+                    <label>Farming Duration (Hours)</label>
+                    <input type="number" id="admin-farm-duration" value="${settings.farmDurationHrs}" min="1" required>
+                    
+                    <label>YouTube Key</label>
+                    <input type="text" id="admin-yt-key" value="${settings.ytTaskKey}" required>
+                    
+                    <label>YouTube Task Reward (Coins)</label>
+                    <input type="number" id="admin-yt-reward" value="${settings.ytTaskReward}" min="1" required>
+                    
+                    <label>Channel Join Reward (Coins)</label>
+                    <input type="number" id="admin-channel-reward" value="${settings.channelJoinReward}" min="1" required>
+                    
+                    <label>Referral Reward (Coins)</label>
+                    <input type="number" id="admin-referral-reward" value="${settings.referralReward}" min="1" required>
+                    
+                    <label>Coins to INR Rate (1 INR = X Coins)</label>
+                    <input type="number" step="0.000001" id="admin-inr-rate" value="${settings.coinsToINRRate}" min="0" required>
+                    
+                    <label>Coins to USDT Rate (1 USDT = X Coins)</label>
+                    <input type="number" step="0.000001" id="admin-usdt-rate" value="${settings.coinsToUSDT}" min="0" required>
+
+                    <button class="action-button" onclick="updateSettings()">Save Settings</button>
+                </div>
+            ` : `<p>Loading settings...</p>`;
+
+            const withdrawalList = adminWithdrawals.length > 0 ? adminWithdrawals.map(w => `
+                <div class="withdrawal-item">
+                    <p><strong>ID:</strong> ${w.id.substring(0, 8)}...</p>
+                    <p><strong>User:</strong> ${w.username} (${w.userId.substring(0, 5)}...)</p>
+                    <p><strong>Amount:</strong> ${w.amount.toFixed(4)} ${w.currency} (${Math.ceil(w.coinsEquivalent).toLocaleString()} 💰)</p>
+                    <p><strong>Details:</strong> ${w.method} / ${w.address}</p>
+                    <button class="action-button" style="background-color: var(--cashhunt-green);" onclick="updateWithdrawalStatus('${w.id}', 'Approved')">Approve ✅</button>
+                    <button class="action-button" style="background-color: var(--cashhunt-red); margin-right: 0;" onclick="updateWithdrawalStatus('${w.id}', 'Rejected')">Reject ❌</button>
+                </div>
+            `).join('') : '<p>No pending withdrawals.</p>';
+            
+            document.getElementById('app-root').innerHTML = `
+                <div id="admin-panel" class="container">
+                    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--tg-theme-hint-color); margin-bottom: 20px;">
+                        <h2>👑 Admin Panel</h2>
+                        <button class="action-button secondary" onclick="adminLogout()">Logout</button>
+                    </div>
+
+                    ${settingsView}
+
+                    <div class="admin-section">
+                        <h3>Pending Withdrawals (${adminWithdrawals.length})</h3>
+                        ${withdrawalList}
+                    </div>
+                    
+                    <div class="admin-section">
+                        <h3>Broadcast Message</h3>
+                        <textarea id="admin-broadcast-message" placeholder="Enter message to send to all users..." rows="3"></textarea>
+                        <button class="action-button" style="background-color: var(--cashhunt-blue);" onclick="broadcastMessage()">Send Broadcast</button>
+                    </div>
+                </div>
+            `;
+        }
+        
+        function adminLogout() {
+            isAdminLoggedIn = false;
+            auth.signOut(); // Sign out from Firebase Auth (if used)
+            renderApp();
+            tg.showAlert("Admin Logged out.");
+        }
+
+
+        // --- MAIN APPLICATION FLOW ---
+
+        async function renderApp() {
+            // Restriction Logic: If not in WebApp or if Admin is logged in, show Admin Panel
+            if (!isTelegramWebApp || isAdminLoggedIn) {
+                if (!isAdminLoggedIn) {
+                    renderAdminLogin();
+                } else {
+                    await fetchAdminData();
+                    renderAdminPanel();
+                }
+            } else {
+                // Show User Panel
+                renderUserPanel();
+            }
+        }
+        
+        // Final step: Init Telegram WebApp and start the process
+        document.addEventListener('DOMContentLoaded', () => {
+            initWebApp();
+            // Start the farming update loop once initialized
+            if (isTelegramWebApp && userData.farmingStartTime !== 0 && !farmingInterval) {
+                farmingInterval = setInterval(updateFarmingStatus, 5000);
+            }
+        });
+    </script>
+</body>
+</html>
